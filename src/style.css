@@ -1,0 +1,850 @@
+:root {
+  --text-main: #3a2623;
+  --text-soft: #755b54;
+  --santa-red: #c9343b;
+  --santa-red-deep: #a6252c;
+  --santa-gold: #d69e32;
+  --santa-gold-soft: #fff5dc;
+  --glass-bg: rgba(255, 253, 250, 0.84);
+  --glass-bg-active: rgba(255, 255, 255, 0.96);
+  --glass-border: rgba(255, 255, 255, 0.96);
+  --shadow-soft: 0 8px 24px rgba(102, 56, 42, 0.12), 0 1px 3px rgba(102, 56, 42, 0.06);
+}
+
+*, *::before, *::after {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: #fcf8f3;
+  color: var(--text-main);
+  font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", "Segoe UI", sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+/* 第 1 层：明亮雪日暖阳浅色背景（禁止黑蓝暗色） */
+.fallback-bg {
+  position: fixed;
+  inset: 0;
+  z-index: 1;
+  background:
+    radial-gradient(ellipse 74% 52% at 22% 16%, rgba(255, 255, 255, 0.96) 0%, rgba(255, 255, 255, 0) 72%),
+    radial-gradient(ellipse 68% 54% at 84% 24%, rgba(253, 236, 206, 0.62) 0%, rgba(253, 236, 206, 0) 74%),
+    radial-gradient(ellipse 78% 50% at 50% 94%, rgba(235, 244, 252, 0.72) 0%, rgba(235, 244, 252, 0) 76%),
+    linear-gradient(158deg, #fffdfb 0%, #f3f7fb 46%, #fcf3e8 100%);
+}
+
+/* 第 2 层：实时后置摄像头 */
+.camera-video {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.35s ease;
+  background: transparent;
+}
+
+.camera-video.is-active {
+  opacity: 1;
+}
+
+/* 第 3 层：透明 WebGL 画布 */
+.ar-canvas {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+  cursor: pointer;
+  background: transparent;
+}
+
+/* 第 4 层：顶部气泡提示与微信提示 */
+.top-stack {
+  position: fixed;
+  top: calc(50px + env(safe-area-inset-top, 0px));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 10;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  width: calc(100% - 28px);
+  max-width: 420px;
+  pointer-events: none;
+}
+
+.wechat-tip {
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: rgba(255, 249, 235, 0.90);
+  border: 1px solid rgba(214, 158, 50, 0.35);
+  color: #8a5e14;
+  font-size: 11px;
+  line-height: 1.3;
+  box-shadow: 0 4px 12px rgba(138, 94, 20, 0.08);
+  text-align: center;
+}
+
+.guide-bubble {
+  max-width: 340px;
+  padding: 9px 16px;
+  border-radius: 18px;
+  background: rgba(255, 253, 250, 0.88);
+  border: 1px solid rgba(214, 158, 50, 0.34);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: 0 8px 22px rgba(102, 56, 42, 0.10);
+  color: var(--text-main);
+  font-size: 13px;
+  font-weight: 500;
+  line-height: 1.45;
+  text-align: center;
+  transition: opacity 0.4s ease, transform 0.3s ease;
+}
+
+.guide-bubble.is-accent {
+  background: linear-gradient(135deg, rgba(255, 252, 246, 0.95) 0%, rgba(255, 241, 224, 0.93) 100%);
+  border-color: rgba(201, 52, 59, 0.34);
+  color: #9e272d;
+}
+
+/* 左上角轻量「🎁 礼物袋 0/6」入口 */
+.bag-chip {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  left: 12px;
+  z-index: 14;
+  padding: 6px 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(201, 52, 59, 0.30);
+  background: rgba(255, 253, 248, 0.88);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 4px 14px rgba(102, 56, 42, 0.11);
+  color: #96262c;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.2s ease;
+}
+
+.bag-chip:active {
+  transform: scale(0.94);
+  background: var(--glass-bg-active);
+}
+
+.bag-chip.is-bump {
+  animation: bagChipBump 0.65s cubic-bezier(0.22, 1.45, 0.36, 1);
+  border-color: rgba(214, 158, 50, 0.85);
+  background: linear-gradient(135deg, #fffaf0 0%, #ffebc0 100%);
+  box-shadow: 0 0 0 4px rgba(247, 196, 67, 0.32), 0 6px 18px rgba(189, 132, 42, 0.25);
+}
+
+/* 右上角轻量控件组：EN / 中 + 家长藏宝 */
+.top-right-chips {
+  position: fixed;
+  top: calc(12px + env(safe-area-inset-top, 0px));
+  right: 12px;
+  z-index: 14;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.lang-chip {
+  padding: 6px 9px;
+  border-radius: 999px;
+  border: 1px solid rgba(214, 158, 50, 0.36);
+  background: rgba(255, 253, 248, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 4px 14px rgba(102, 56, 42, 0.09);
+  color: #9e8173;
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: transform 0.14s ease, background-color 0.2s ease;
+}
+
+.lang-chip:active {
+  transform: scale(0.94);
+  background: var(--glass-bg-active);
+}
+
+.lang-opt.is-active {
+  color: #9e272d;
+  font-weight: 700;
+}
+
+.lang-sep {
+  margin: 0 2px;
+  opacity: 0.45;
+}
+
+.parent-chip {
+  padding: 6px 11px;
+  border-radius: 999px;
+  border: 1px solid rgba(214, 158, 50, 0.40);
+  background: rgba(255, 253, 248, 0.84);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  box-shadow: 0 4px 14px rgba(102, 56, 42, 0.10);
+  color: #8f5a16;
+  font-size: 12px;
+  font-weight: 500;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.2s ease;
+}
+
+.parent-chip:active {
+  transform: scale(0.94);
+  background: var(--glass-bg-active);
+}
+
+.toast {
+  position: fixed;
+  left: 50%;
+  bottom: calc(86px + env(safe-area-inset-bottom, 0px));
+  transform: translateX(-50%) translateY(8px);
+  z-index: 15;
+  padding: 8px 16px;
+  border-radius: 999px;
+  background: rgba(255, 253, 249, 0.92);
+  border: 1px solid rgba(214, 158, 50, 0.35);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-soft);
+  font-size: 13px;
+  color: var(--text-main);
+  white-space: nowrap;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.25s ease, transform 0.25s ease;
+}
+
+.toast.is-visible {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+.shutter-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 30;
+  background: rgba(255, 253, 248, 0.94);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.28s ease-out;
+}
+
+.shutter-flash.is-flashing {
+  opacity: 1;
+  transition: opacity 0.04s ease-in;
+}
+
+/* 底部 3 个明亮磨砂白 + 圣诞红金按钮 */
+.bottom-bar {
+  position: fixed;
+  left: 50%;
+  bottom: 0;
+  transform: translateX(-50%);
+  z-index: 12;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  width: min(100%, 420px);
+  padding: 12px 16px calc(16px + env(safe-area-inset-bottom, 0px));
+  pointer-events: none;
+}
+
+.ui-btn {
+  pointer-events: auto;
+  flex: 1 1 0;
+  min-width: 0;
+  height: 44px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  box-shadow: var(--shadow-soft);
+  color: var(--text-main);
+  font-size: 14px;
+  font-weight: 500;
+  letter-spacing: 0.02em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: transform 0.14s ease, background-color 0.2s ease, box-shadow 0.2s ease, color 0.2s ease;
+}
+
+.ui-btn:active {
+  transform: scale(0.95);
+  background: var(--glass-bg-active);
+}
+
+.ui-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.ui-btn-primary {
+  background: linear-gradient(135deg, #d8434a 0%, #bd2d35 100%);
+  border-color: rgba(247, 212, 134, 0.72);
+  color: #fffaf2;
+  box-shadow: 0 8px 20px rgba(189, 45, 53, 0.26), 0 1px 3px rgba(102, 56, 42, 0.08);
+}
+
+.ui-btn-primary.is-ar-on {
+  background: linear-gradient(135deg, rgba(255, 252, 245, 0.94) 0%, rgba(255, 241, 224, 0.92) 100%);
+  border-color: rgba(214, 158, 50, 0.50);
+  color: #9e272d;
+  box-shadow: 0 8px 20px rgba(189, 132, 42, 0.18), 0 1px 3px rgba(102, 56, 42, 0.06);
+}
+
+/* 温暖圣诞贺卡弹窗 */
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  background: rgba(252, 246, 238, 0.56);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: fadeIn 0.24s ease;
+}
+
+.modal-backdrop[hidden] {
+  display: none;
+}
+
+.holiday-card {
+  position: relative;
+  width: min(100%, 340px);
+  padding: 28px 22px 22px;
+  border-radius: 26px;
+  background:
+    radial-gradient(circle at 20% 0%, rgba(255, 248, 228, 0.96) 0%, rgba(255, 253, 249, 0.98) 65%),
+    #fffdf9;
+  border: 2px solid rgba(214, 158, 50, 0.55);
+  box-shadow:
+    0 0 0 5px rgba(255, 253, 249, 0.92),
+    0 0 0 6px rgba(201, 52, 59, 0.28),
+    0 20px 44px rgba(122, 58, 42, 0.18);
+  text-align: center;
+  animation: cardPop 0.34s cubic-bezier(0.22, 1.32, 0.36, 1);
+}
+
+.cert-card {
+  padding: 26px 22px 20px;
+  border-radius: 28px;
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 240, 198, 0.92) 0%, rgba(255, 252, 246, 0.98) 54%),
+    linear-gradient(180deg, #fffdf8 0%, #fff4e9 100%);
+  border: 2.5px solid #d9a036;
+  box-shadow:
+    0 0 0 5px rgba(255, 252, 246, 0.95),
+    0 0 0 7px rgba(201, 52, 59, 0.42),
+    0 24px 52px rgba(145, 48, 38, 0.24);
+}
+
+.cert-corner {
+  position: absolute;
+  font-size: 13px;
+  color: #e0a534;
+  opacity: 0.78;
+  pointer-events: none;
+}
+.cert-tl { top: 12px; left: 14px; }
+.cert-tr { top: 12px; right: 14px; }
+.cert-bl { bottom: 12px; left: 14px; }
+.cert-br { bottom: 12px; right: 14px; }
+
+.card-stars {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  margin-top: -10px;
+  margin-bottom: 6px;
+}
+
+.hero-star {
+  filter: drop-shadow(0 6px 14px rgba(224, 152, 32, 0.45));
+  animation: heroStarPulse 1.9s ease-in-out infinite;
+}
+
+.twinkle-star {
+  font-size: 20px;
+  color: #f0b12b;
+  text-shadow: 0 0 10px rgba(247, 196, 67, 0.72);
+  animation: starTwinkle 1.4s ease-in-out infinite alternate;
+}
+.twinkle-star.s2 {
+  animation-delay: 0.55s;
+}
+
+.cert-seal {
+  display: inline-block;
+  margin: 2px auto 8px;
+  padding: 3px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #c9343b 0%, #e14b4f 100%);
+  color: #fff8e8;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
+  box-shadow: 0 3px 10px rgba(201, 52, 59, 0.28);
+}
+
+.cert-divider {
+  width: 68px;
+  height: 2px;
+  margin: 0 auto 12px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(214, 158, 50, 0) 0%, #d9a036 50%, rgba(214, 158, 50, 0) 100%);
+}
+
+.card-ribbon {
+  display: flex;
+  justify-content: center;
+  margin-top: -10px;
+  margin-bottom: 6px;
+}
+
+.card-kicker {
+  font-size: 12px;
+  letter-spacing: 0.08em;
+  color: var(--santa-gold);
+  font-weight: 600;
+  margin-bottom: 6px;
+}
+
+.card-title {
+  margin: 0 0 10px;
+  font-size: 21px;
+  line-height: 1.3;
+  color: var(--santa-red-deep);
+}
+
+.card-message {
+  margin: 0 0 14px;
+  font-size: 15px;
+  line-height: 1.65;
+  color: var(--text-main);
+}
+
+.card-desc {
+  margin: 0 0 12px;
+  font-size: 13px;
+  line-height: 1.5;
+  color: var(--text-soft);
+}
+
+.card-clue-box {
+  margin: 12px 0 16px;
+  padding: 14px 16px;
+  border-radius: 18px;
+  background: linear-gradient(135deg, #fff5d6 0%, #ffe6b2 100%);
+  border: 2px dashed rgba(201, 52, 59, 0.52);
+  box-shadow: inset 0 0 18px rgba(255, 255, 255, 0.65), 0 6px 16px rgba(201, 134, 24, 0.14);
+  text-align: center;
+}
+
+.clue-label {
+  display: inline-block;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: #c9343b;
+  color: #fffaf0;
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  margin-bottom: 7px;
+}
+
+.clue-text {
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.5;
+  color: #962228;
+  word-break: break-word;
+}
+
+.clue-input {
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 14px;
+  border: 1px solid rgba(214, 158, 50, 0.50);
+  background: #fffcf6;
+  color: var(--text-main);
+  font-family: inherit;
+  font-size: 14px;
+  line-height: 1.45;
+  resize: none;
+  outline: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+.clue-input:focus {
+  border-color: var(--santa-red);
+  box-shadow: 0 0 0 3px rgba(201, 52, 59, 0.12);
+}
+
+.share-preview {
+  margin-top: 10px;
+}
+
+.share-url-output {
+  width: 100%;
+  padding: 8px 10px;
+  border-radius: 10px;
+  border: 1px solid rgba(214, 158, 50, 0.35);
+  background: #fff9ee;
+  color: var(--text-soft);
+  font-size: 12px;
+  user-select: all;
+  -webkit-user-select: all;
+}
+
+.card-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 14px;
+}
+
+.card-gift-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 72px;
+  height: 72px;
+  margin: 2px auto 8px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #fffdf8 0%, #fff1cc 100%);
+  border: 2px solid rgba(214, 158, 50, 0.52);
+  box-shadow: 0 6px 16px rgba(189, 132, 42, 0.18);
+}
+
+.card-gift-icon svg {
+  width: 54px;
+  height: 54px;
+}
+
+.card-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  margin-bottom: 6px;
+}
+
+.card-meta-row .cert-seal {
+  margin: 0;
+}
+
+.rarity-pill {
+  display: inline-block;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+}
+
+.rarity-pill.is-common {
+  background: #fff0e2;
+  border: 1px solid rgba(209, 134, 62, 0.42);
+  color: #9e5a1d;
+}
+
+.rarity-pill.is-rare {
+  background: #e6f3ec;
+  border: 1px solid rgba(40, 140, 88, 0.45);
+  color: #1f6c43;
+}
+
+.rarity-pill.is-secret {
+  background: linear-gradient(135deg, #fff1aa 0%, #f7be32 100%);
+  border: 1px solid #c98614;
+  color: #7c3f00;
+  box-shadow: 0 2px 8px rgba(214, 158, 50, 0.35);
+}
+
+.cert-card.is-secret {
+  background:
+    radial-gradient(circle at 50% 0%, rgba(255, 232, 148, 0.96) 0%, rgba(255, 252, 238, 0.99) 56%),
+    linear-gradient(180deg, #fffdf0 0%, #fff0c4 100%);
+  border-color: #e6a817;
+  box-shadow:
+    0 0 0 5px rgba(255, 252, 240, 0.96),
+    0 0 0 7px rgba(230, 168, 23, 0.56),
+    0 24px 56px rgba(196, 130, 18, 0.34);
+}
+
+/* 我的圣诞礼物袋 2x3 收藏弹窗 */
+.bag-card {
+  width: min(100%, 364px);
+  padding: 22px 18px 18px;
+}
+
+.bag-master-badge {
+  margin: 0 auto 10px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #fff2a8 0%, #f7c034 100%);
+  border: 1.5px solid #c98614;
+  color: #7c3200;
+  font-size: 13px;
+  font-weight: 700;
+  box-shadow: 0 6px 16px rgba(214, 158, 50, 0.28);
+}
+
+.bag-clue-banner {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: linear-gradient(135deg, #fff6d9 0%, #ffe8b8 100%);
+  border: 1.5px dashed rgba(201, 52, 59, 0.48);
+  text-align: center;
+}
+
+.bag-clue-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: #b02e34;
+  margin-bottom: 3px;
+}
+
+.bag-clue-text {
+  font-size: 14px;
+  font-weight: 600;
+  color: #8f2228;
+  line-height: 1.45;
+  word-break: break-word;
+}
+
+.bag-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 10px;
+  margin: 6px 0 4px;
+}
+
+.bag-slot {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-height: 118px;
+  padding: 10px 8px 9px;
+  border-radius: 18px;
+  font-family: inherit;
+  text-align: center;
+  transition: transform 0.14s ease, box-shadow 0.2s ease;
+}
+
+.bag-slot.is-owned {
+  cursor: pointer;
+  background: linear-gradient(180deg, #fffdf9 0%, #fff4e6 100%);
+  border: 1.5px solid rgba(214, 158, 50, 0.56);
+  box-shadow: 0 4px 12px rgba(122, 58, 42, 0.08);
+}
+
+.bag-slot.is-owned.is-secret-slot {
+  background: linear-gradient(180deg, #fffdf2 0%, #ffeaaf 100%);
+  border-color: #e6a817;
+  box-shadow: 0 5px 14px rgba(214, 158, 50, 0.22);
+}
+
+.bag-slot.is-owned:active {
+  transform: scale(0.95);
+}
+
+.bag-slot.is-locked {
+  background: rgba(252, 245, 236, 0.72);
+  border: 1.5px dashed rgba(186, 146, 98, 0.48);
+  color: #b59472;
+  cursor: default;
+}
+
+.bag-slot-icon {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 52px;
+  height: 52px;
+}
+
+.bag-slot-icon svg {
+  width: 48px;
+  height: 48px;
+}
+
+.bag-qmark {
+  font-size: 32px;
+  font-weight: 700;
+  color: rgba(186, 146, 98, 0.55);
+  line-height: 1;
+}
+
+.bag-slot-name {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--text-main);
+  line-height: 1.25;
+}
+
+.bag-slot.is-locked .bag-slot-name {
+  font-weight: 500;
+  color: #b09172;
+}
+
+.bag-count-badge {
+  position: absolute;
+  top: 6px;
+  right: 7px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  background: #c9343b;
+  color: #fffaf0;
+  font-size: 10px;
+  font-weight: 700;
+}
+
+.bag-rarity-tag {
+  position: absolute;
+  top: 6px;
+  left: 7px;
+  padding: 1px 6px;
+  border-radius: 999px;
+  font-size: 9px;
+  font-weight: 700;
+}
+
+.bag-rarity-tag.is-common {
+  background: #fff0e2;
+  color: #9e5a1d;
+}
+.bag-rarity-tag.is-rare {
+  background: #e6f3ec;
+  color: #1f6c43;
+}
+.bag-rarity-tag.is-secret {
+  background: linear-gradient(135deg, #fff1aa 0%, #f7be32 100%);
+  color: #7c3f00;
+}
+
+.bag-actions {
+  margin-top: 12px;
+  gap: 6px;
+}
+
+.bag-clear-btn {
+  align-self: center;
+  padding: 5px 12px;
+  border: none;
+  background: transparent;
+  color: #a67f6f;
+  font-size: 12px;
+  cursor: pointer;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.bag-clear-btn:active {
+  color: var(--santa-red);
+}
+
+.parent-actions {
+  flex-direction: row;
+}
+
+.card-btn {
+  flex: 1 1 auto;
+  height: 42px;
+  padding: 0 16px;
+  border-radius: 999px;
+  border: 1px solid transparent;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: transform 0.12s ease, opacity 0.16s ease;
+}
+
+.card-btn:active {
+  transform: scale(0.96);
+}
+
+.card-btn-primary {
+  background: linear-gradient(135deg, #d8434a 0%, #bd2d35 100%);
+  color: #fffaf2;
+  box-shadow: 0 6px 16px rgba(189, 45, 53, 0.24);
+}
+
+.card-btn-ghost {
+  background: #f8f1e7;
+  border-color: rgba(214, 158, 50, 0.32);
+  color: var(--text-soft);
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes cardPop {
+  from { opacity: 0; transform: scale(0.84) translateY(16px); }
+  to { opacity: 1; transform: scale(1) translateY(0); }
+}
+
+@keyframes heroStarPulse {
+  0%, 100% { transform: scale(1) rotate(-3deg); }
+  50% { transform: scale(1.12) rotate(4deg); }
+}
+
+@keyframes starTwinkle {
+  0% { opacity: 0.45; transform: scale(0.76) rotate(-12deg); }
+  100% { opacity: 1; transform: scale(1.22) rotate(18deg); }
+}
+
+@keyframes bagChipBump {
+  0% { transform: scale(1); }
+  30% { transform: scale(1.18) rotate(-4deg); }
+  58% { transform: scale(0.95) rotate(2deg); }
+  80% { transform: scale(1.06); }
+  100% { transform: scale(1); }
+}
+
+@media (max-width: 380px) {
+  .guide-bubble { font-size: 12px; padding: 8px 13px; }
+  .bag-chip, .parent-chip { font-size: 11px; padding: 5px 9px; }
+  .lang-chip { font-size: 10px; padding: 5px 7px; }
+  .ui-btn { height: 42px; font-size: 12.5px; padding: 0 8px; }
+  .bag-slot { min-height: 108px; }
+}

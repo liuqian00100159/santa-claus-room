@@ -1,0 +1,140 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#fbf7f2" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <title>圣诞老人飞进房间</title>
+  <link rel="stylesheet" href="/src/style.css" />
+</head>
+<body>
+  <!-- 第 1 层：明亮雪日暖阳浅色渐变（桌面端 / 无摄像头权限时自动降级） -->
+  <div id="fallback-bg" class="fallback-bg" aria-hidden="true"></div>
+
+  <!-- 第 2 层：底层实时后置摄像头 -->
+  <video
+    id="camera-video"
+    class="camera-video"
+    autoplay
+    playsinline
+    webkit-playsinline
+    muted
+    aria-hidden="true"
+  ></video>
+
+  <!-- 第 3 层：上层透明 WebGL 画布 -->
+  <canvas id="ar-canvas" class="ar-canvas" aria-label="圣诞老人 3D 实景互动画布"></canvas>
+
+  <!-- 第 4 层：明亮暖色调 UI -->
+  <div class="top-stack">
+    <div id="wechat-tip" class="wechat-tip" hidden>若无法开启实景，请点右上角在浏览器中打开</div>
+    <div id="guide-bubble" class="guide-bubble" role="status" aria-live="polite">正在准备驯鹿雪橇…</div>
+  </div>
+
+  <button id="btn-bag" type="button" class="bag-chip" aria-label="打开我的圣诞礼物袋"><span id="bag-chip-prefix">🎁 礼物袋</span> <span id="bag-count">0/6</span></button>
+  <div class="top-right-chips">
+    <button id="btn-lang" type="button" class="lang-chip" aria-label="切换语言 / Switch language">
+      <span id="lang-opt-en" class="lang-opt">EN</span><span class="lang-sep">/</span><span id="lang-opt-zh" class="lang-opt is-active">中</span>
+    </button>
+    <button id="btn-parent" type="button" class="parent-chip" aria-label="家长藏宝设置">家长藏宝</button>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <div id="shutter-flash" class="shutter-flash" aria-hidden="true"></div>
+
+  <nav class="bottom-bar" aria-label="实景操作">
+    <button id="btn-ar" type="button" class="ui-btn ui-btn-primary">开启实景</button>
+    <button id="btn-recall" type="button" class="ui-btn">唤回老人</button>
+    <button id="btn-photo" type="button" class="ui-btn">拍照保存</button>
+  </nav>
+
+  <!-- 惊喜贺卡弹窗（拆开礼盒后弹出 · 暖色红金圣诞认证卡片） -->
+  <div id="card-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="card-title">
+    <div class="holiday-card cert-card">
+      <div class="cert-corner cert-tl" aria-hidden="true">✦</div>
+      <div class="cert-corner cert-tr" aria-hidden="true">✦</div>
+      <div class="cert-corner cert-bl" aria-hidden="true">✦</div>
+      <div class="cert-corner cert-br" aria-hidden="true">✦</div>
+
+      <div class="card-stars" aria-hidden="true">
+        <span class="twinkle-star s1">✦</span>
+        <svg class="hero-star" viewBox="0 0 64 64" width="60" height="60" fill="none">
+          <defs>
+            <linearGradient id="starGold" x1="12" y1="8" x2="52" y2="56" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stop-color="#fff4b8" />
+              <stop offset="50%" stop-color="#f7c443" />
+              <stop offset="100%" stop-color="#d88d1c" />
+            </linearGradient>
+          </defs>
+          <path d="M32 4L39.6 21.8L59 23.6L44.2 36.2L48.7 55.2L32 45L15.3 55.2L19.8 36.2L5 23.6L24.4 21.8L32 4Z" fill="url(#starGold)" stroke="#c9343b" stroke-width="2.2" stroke-linejoin="round" />
+          <path d="M32 14L35.4 24.4L46.4 25.4L38 32.5L40.5 43.2L32 37.5L23.5 43.2L26 32.5L17.6 25.4L28.6 24.4L32 14Z" fill="#fffaf0" opacity="0.58" />
+        </svg>
+        <span class="twinkle-star s2">✦</span>
+      </div>
+
+      <div id="card-gift-icon" class="card-gift-icon" aria-hidden="true"></div>
+      <div class="card-meta-row">
+        <span id="card-rarity" class="rarity-pill is-common">普通</span>
+        <span id="card-seal" class="cert-seal" aria-hidden="true">北极工坊 · 2026</span>
+      </div>
+      <div id="card-kicker" class="card-kicker">来自北极的圣诞惊喜</div>
+      <h2 id="card-title" class="card-title">2026 圣诞小勇士勋章</h2>
+      <div class="cert-divider" aria-hidden="true"></div>
+      <p id="card-message" class="card-message"></p>
+      <div id="card-clue-box" class="card-clue-box" hidden>
+        <div id="card-clue-label" class="clue-label">秘密藏宝线索</div>
+        <div id="card-clue-text" class="clue-text"></div>
+      </div>
+      <div class="card-actions">
+        <button id="btn-card-again" type="button" class="card-btn card-btn-primary">再接一个礼物</button>
+        <button id="btn-card-close" type="button" class="card-btn card-btn-ghost">继续看雪橇</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 我的圣诞礼物袋弹窗（2×3 图鉴 + 本地持久化收藏夹） -->
+  <div id="bag-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="bag-title">
+    <div class="holiday-card bag-card">
+      <div id="bag-kicker" class="card-kicker">圣诞图鉴 · 收藏纪念册</div>
+      <h2 id="bag-title" class="card-title">我的圣诞礼物袋</h2>
+      <div id="bag-master-badge" class="bag-master-badge" hidden>🎉 2026 圣诞全图鉴大师！</div>
+      <div id="bag-clue-banner" class="bag-clue-banner" hidden>
+        <div id="bag-clue-title" class="bag-clue-title">✨ 圣诞老人留给你的秘密线索</div>
+        <div id="bag-clue-text" class="bag-clue-text"></div>
+      </div>
+      <div id="bag-grid" class="bag-grid" role="list"></div>
+      <div class="card-actions bag-actions">
+        <button id="btn-bag-close" type="button" class="card-btn card-btn-primary">关闭</button>
+        <button id="btn-bag-clear" type="button" class="bag-clear-btn">清空重玩</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 家长藏宝弹窗（输入线索生成专属 ?clue= 链接） -->
+  <div id="parent-modal" class="modal-backdrop" hidden role="dialog" aria-modal="true" aria-labelledby="parent-title">
+    <div class="holiday-card parent-card">
+      <div id="parent-kicker" class="card-kicker">家长藏宝小助手</div>
+      <h2 id="parent-title" class="card-title">藏一条专属礼物线索</h2>
+      <p id="parent-desc" class="card-desc">输入一句话，孩子拆开 AR 礼盒后就会看到圣诞老人送出的寻宝线索。</p>
+      <textarea
+        id="clue-input"
+        class="clue-input"
+        rows="3"
+        maxlength="100"
+        placeholder="例如：真礼物藏在沙发靠垫后面哦～"
+      ></textarea>
+      <div id="share-preview" class="share-preview" hidden>
+        <input id="share-url-output" class="share-url-output" type="text" readonly aria-label="专属分享链接" />
+      </div>
+      <div class="card-actions parent-actions">
+        <button id="btn-generate-clue" type="button" class="card-btn card-btn-primary">生成并复制链接</button>
+        <button id="btn-parent-close" type="button" class="card-btn card-btn-ghost">关闭</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/src/main.js"></script>
+</body>
+</html>
